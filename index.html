@@ -88,11 +88,11 @@
             directionalLight.shadow.mapSize.width = 2048;
             directionalLight.shadow.mapSize.height = 2048;
             directionalLight.shadow.camera.near = 0.5;
-            directionalLight.shadow.camera.far = 50;
-            directionalLight.shadow.camera.left = -30;
-            directionalLight.shadow.camera.right = 30;
-            directionalLight.shadow.camera.top = 30;
-            directionalLight.shadow.camera.bottom = -30;
+            directionalLight.shadow.camera.far = 200;
+            directionalLight.shadow.camera.left = -100;
+            directionalLight.shadow.camera.right = 100;
+            directionalLight.shadow.camera.top = 100;
+            directionalLight.shadow.camera.bottom = -100;
             scene.add(directionalLight);
 
             // 地面の作成
@@ -117,7 +117,7 @@
 
         // 地面の作成
         function createGround() {
-            const groundGeometry = new THREE.PlaneGeometry(100, 100);
+            const groundGeometry = new THREE.PlaneGeometry(400, 400);
             const groundMaterial = new THREE.MeshStandardMaterial({
                 color: 0xf0f8ff,
                 roughness: 0.8
@@ -128,7 +128,7 @@
             scene.add(ground);
 
             // 氷のブロック（装飾）
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < 50; i++) {
                 const size = Math.random() * 2 + 1;
                 const iceGeometry = new THREE.BoxGeometry(size, 0.5, size);
                 const iceMaterial = new THREE.MeshStandardMaterial({
@@ -138,9 +138,9 @@
                 });
                 const ice = new THREE.Mesh(iceGeometry, iceMaterial);
                 ice.position.set(
-                    Math.random() * 40 - 20,
+                    Math.random() * 360 - 180,
                     0.25,
-                    Math.random() * 40 - 20
+                    Math.random() * 360 - 180
                 );
                 ice.receiveShadow = true;
                 ice.castShadow = true;
@@ -393,7 +393,7 @@
         // 環境の装飾
         function createEnvironment() {
             // 雪の結晶（パーティクル風）
-            for (let i = 0; i < 20; i++) {
+            for (let i = 0; i < 80; i++) {
                 const crystalGeometry = new THREE.OctahedronGeometry(0.2);
                 const crystalMaterial = new THREE.MeshStandardMaterial({
                     color: 0xffffff,
@@ -402,9 +402,9 @@
                 });
                 const crystal = new THREE.Mesh(crystalGeometry, crystalMaterial);
                 crystal.position.set(
-                    Math.random() * 60 - 30,
+                    Math.random() * 360 - 180,
                     Math.random() * 2 + 0.2,
-                    Math.random() * 60 - 30
+                    Math.random() * 360 - 180
                 );
                 crystal.rotation.set(
                     Math.random() * Math.PI,
@@ -416,7 +416,7 @@
             }
 
             // 小さな雪の丘
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 30; i++) {
                 const hillGeometry = new THREE.SphereGeometry(
                     Math.random() * 3 + 2,
                     16,
@@ -429,9 +429,9 @@
                 const hillMaterial = new THREE.MeshStandardMaterial({ color: 0xfafaff });
                 const hill = new THREE.Mesh(hillGeometry, hillMaterial);
                 hill.position.set(
-                    Math.random() * 80 - 40,
+                    Math.random() * 360 - 180,
                     0,
-                    Math.random() * 80 - 40
+                    Math.random() * 360 - 180
                 );
                 hill.receiveShadow = true;
                 scene.add(hill);
@@ -563,9 +563,22 @@
                 }
             });
 
-            // カメラがペンギンを追従
-            camera.position.x = penguin.position.x;
-            camera.position.z = penguin.position.z + 15;
+            // カメラがペンギンを滑らかに追従（背景のスムーズなスクロール）
+            const cameraOffset = 15;
+            const cameraHeight = 8;
+            const lerpFactor = 0.1; // カメラの追従の滑らかさ（0.05-0.2の範囲、小さいほど滑らか）
+
+            // 目標位置を計算
+            const targetCameraX = penguin.position.x;
+            const targetCameraY = cameraHeight;
+            const targetCameraZ = penguin.position.z + cameraOffset;
+
+            // 線形補間で滑らかに移動
+            camera.position.x += (targetCameraX - camera.position.x) * lerpFactor;
+            camera.position.y += (targetCameraY - camera.position.y) * lerpFactor;
+            camera.position.z += (targetCameraZ - camera.position.z) * lerpFactor;
+
+            // カメラの視点もペンギンに向ける
             camera.lookAt(penguin.position);
 
             renderer.render(scene, camera);
