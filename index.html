@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>かわいいペンギンの冒険 🐧</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        #title {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            background: rgba(70, 130, 180, 0.8);
+            padding: 15px 25px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="title">🐧 かわいいペンギンの冒険</div>
+    <div id="info">
+        <strong>操作方法:</strong><br>
+        矢印キー または WASD: 移動<br>
+        スペース: ジャンプ<br>
+        <br>
+        <strong>キャラクター:</strong><br>
+        🐧 皇帝ペンギン (あなた)<br>
+        🐻 シロクマ<br>
+        🐦 シマエナガさん
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ゲームの設定
+        let scene, camera, renderer;
+        let penguin, polarBear, bird;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let velocity = new THREE.Vector3();
+        let isJumping = false;
+        let penguinVelocity = new THREE.Vector3();
+
+        // 初期化
+        function init() {
+            // シーンの作成
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB); // 空色
+
+            // カメラの設定
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 15);
+            camera.lookAt(0, 2, 0);
+
+            // レンダラーの設定
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // 照明の設定
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 50;
+            directionalLight.shadow.camera.left = -30;
+            directionalLight.shadow.camera.right = 30;
+            directionalLight.shadow.camera.top = 30;
+            directionalLight.shadow.camera.bottom = -30;
+            scene.add(directionalLight);
+
+            // 地面の作成
+            createGround();
+
+            // キャラクターの作成
+            createPenguin();
+            createPolarBear();
+            createBird();
+
+            // 環境の装飾
+            createEnvironment();
+
+            // イベントリスナー
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            window.addEventListener('resize', onWindowResize);
+
+            // アニメーション開始
+            animate();
+        }
+
+        // 地面の作成
+        function createGround() {
+            const groundGeometry = new THREE.PlaneGeometry(100, 100);
+            const groundMaterial = new THREE.MeshStandardMaterial({
+                color: 0xf0f8ff,
+                roughness: 0.8
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // 氷のブロック（装飾）
+            for (let i = 0; i < 10; i++) {
+                const size = Math.random() * 2 + 1;
+                const iceGeometry = new THREE.BoxGeometry(size, 0.5, size);
+                const iceMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xe0f2ff,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                const ice = new THREE.Mesh(iceGeometry, iceMaterial);
+                ice.position.set(
+                    Math.random() * 40 - 20,
+                    0.25,
+                    Math.random() * 40 - 20
+                );
+                ice.receiveShadow = true;
+                ice.castShadow = true;
+                scene.add(ice);
+            }
+        }
+
+        // かわいい皇帝ペンギンの作成（2頭身）
+        function createPenguin() {
+            penguin = new THREE.Group();
+
+            // 体（大きな楕円）
+            const bodyGeometry = new THREE.SphereGeometry(1, 32, 32);
+            bodyGeometry.scale(1, 1.3, 0.9);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x2c3e50 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.castShadow = true;
+            penguin.add(body);
+
+            // お腹（白）
+            const bellyGeometry = new THREE.SphereGeometry(0.7, 32, 32);
+            bellyGeometry.scale(1, 1.2, 0.5);
+            const bellyMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const belly = new THREE.Mesh(bellyGeometry, bellyMaterial);
+            belly.position.set(0, 0, 0.5);
+            belly.castShadow = true;
+            penguin.add(belly);
+
+            // 頭
+            const headGeometry = new THREE.SphereGeometry(0.6, 32, 32);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0x2c3e50 });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.set(0, 1.5, 0);
+            head.castShadow = true;
+            penguin.add(head);
+
+            // 顔（白い部分）
+            const faceGeometry = new THREE.CircleGeometry(0.4, 32);
+            const faceMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const face = new THREE.Mesh(faceGeometry, faceMaterial);
+            face.position.set(0, 1.5, 0.6);
+            penguin.add(face);
+
+            // 目
+            const eyeGeometry = new THREE.SphereGeometry(0.12, 16, 16);
+            const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.2, 1.6, 0.5);
+            penguin.add(leftEye);
+
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.2, 1.6, 0.5);
+            penguin.add(rightEye);
+
+            // くちばし
+            const beakGeometry = new THREE.ConeGeometry(0.15, 0.3, 4);
+            const beakMaterial = new THREE.MeshStandardMaterial({ color: 0xff9500 });
+            const beak = new THREE.Mesh(beakGeometry, beakMaterial);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 1.4, 0.7);
+            penguin.add(beak);
+
+            // 足
+            const footGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+            footGeometry.scale(1.2, 0.5, 1.5);
+            const footMaterial = new THREE.MeshStandardMaterial({ color: 0xff9500 });
+
+            const leftFoot = new THREE.Mesh(footGeometry, footMaterial);
+            leftFoot.position.set(-0.4, -1.2, 0.2);
+            leftFoot.castShadow = true;
+            penguin.add(leftFoot);
+
+            const rightFoot = new THREE.Mesh(footGeometry, footMaterial);
+            rightFoot.position.set(0.4, -1.2, 0.2);
+            rightFoot.castShadow = true;
+            penguin.add(rightFoot);
+
+            // 翼
+            const wingGeometry = new THREE.SphereGeometry(0.4, 16, 16);
+            wingGeometry.scale(0.3, 1, 0.8);
+            const wingMaterial = new THREE.MeshStandardMaterial({ color: 0x34495e });
+
+            const leftWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            leftWing.position.set(-1, 0.3, 0);
+            leftWing.rotation.z = -0.3;
+            leftWing.castShadow = true;
+            penguin.add(leftWing);
+
+            const rightWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            rightWing.position.set(1, 0.3, 0);
+            rightWing.rotation.z = 0.3;
+            rightWing.castShadow = true;
+            penguin.add(rightWing);
+
+            penguin.position.set(0, 1.2, 0);
+            scene.add(penguin);
+        }
+
+        // かわいいシロクマの作成
+        function createPolarBear() {
+            polarBear = new THREE.Group();
+
+            // 体
+            const bodyGeometry = new THREE.SphereGeometry(1.2, 32, 32);
+            bodyGeometry.scale(1.5, 1, 1);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.castShadow = true;
+            polarBear.add(body);
+
+            // 頭
+            const headGeometry = new THREE.SphereGeometry(0.8, 32, 32);
+            const head = new THREE.Mesh(headGeometry, bodyMaterial);
+            head.position.set(0, 0.8, 1.2);
+            head.castShadow = true;
+            polarBear.add(head);
+
+            // 耳
+            const earGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+            const leftEar = new THREE.Mesh(earGeometry, bodyMaterial);
+            leftEar.position.set(-0.5, 1.3, 1.2);
+            leftEar.castShadow = true;
+            polarBear.add(leftEar);
+
+            const rightEar = new THREE.Mesh(earGeometry, bodyMaterial);
+            rightEar.position.set(0.5, 1.3, 1.2);
+            rightEar.castShadow = true;
+            polarBear.add(rightEar);
+
+            // 鼻
+            const noseGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+            const noseMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const nose = new THREE.Mesh(noseGeometry, noseMaterial);
+            nose.position.set(0, 0.7, 1.9);
+            polarBear.add(nose);
+
+            // 目
+            const eyeGeometry = new THREE.SphereGeometry(0.1, 16, 16);
+            const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.3, 1, 1.7);
+            polarBear.add(leftEye);
+
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.3, 1, 1.7);
+            polarBear.add(rightEye);
+
+            // 足
+            const legGeometry = new THREE.CylinderGeometry(0.3, 0.35, 0.8, 16);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5f5 });
+
+            const positions = [
+                [-0.7, -0.8, 0.6],
+                [0.7, -0.8, 0.6],
+                [-0.7, -0.8, -0.6],
+                [0.7, -0.8, -0.6]
+            ];
+
+            positions.forEach(pos => {
+                const leg = new THREE.Mesh(legGeometry, legMaterial);
+                leg.position.set(...pos);
+                leg.castShadow = true;
+                polarBear.add(leg);
+            });
+
+            polarBear.position.set(-8, 1, -5);
+            polarBear.userData.angle = 0;
+            polarBear.userData.radius = 8;
+            polarBear.userData.centerX = -8;
+            polarBear.userData.centerZ = -5;
+            scene.add(polarBear);
+        }
+
+        // かわいいシマエナガの作成
+        function createBird() {
+            bird = new THREE.Group();
+
+            // 体（小さくて丸い）
+            const bodyGeometry = new THREE.SphereGeometry(0.4, 32, 32);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.castShadow = true;
+            bird.add(body);
+
+            // 頭
+            const headGeometry = new THREE.SphereGeometry(0.35, 32, 32);
+            const head = new THREE.Mesh(headGeometry, bodyMaterial);
+            head.position.set(0, 0.5, 0);
+            head.castShadow = true;
+            bird.add(head);
+
+            // 目
+            const eyeGeometry = new THREE.SphereGeometry(0.08, 16, 16);
+            const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.12, 0.55, 0.25);
+            bird.add(leftEye);
+
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.12, 0.55, 0.25);
+            bird.add(rightEye);
+
+            // くちばし（小さい）
+            const beakGeometry = new THREE.ConeGeometry(0.08, 0.15, 4);
+            const beakMaterial = new THREE.MeshStandardMaterial({ color: 0xffaa00 });
+            const beak = new THREE.Mesh(beakGeometry, beakMaterial);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 0.5, 0.35);
+            bird.add(beak);
+
+            // 尾羽（長い）
+            const tailGeometry = new THREE.ConeGeometry(0.1, 0.8, 8);
+            const tailMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f0f0 });
+            const tail = new THREE.Mesh(tailGeometry, tailMaterial);
+            tail.rotation.x = -Math.PI / 2;
+            tail.position.set(0, 0, -0.6);
+            tail.castShadow = true;
+            bird.add(tail);
+
+            // 翼
+            const wingGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+            wingGeometry.scale(0.3, 0.6, 1);
+            const wingMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5f5 });
+
+            const leftWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            leftWing.position.set(-0.4, 0.2, 0);
+            leftWing.rotation.z = -0.5;
+            leftWing.castShadow = true;
+            bird.add(leftWing);
+
+            const rightWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            rightWing.position.set(0.4, 0.2, 0);
+            rightWing.rotation.z = 0.5;
+            rightWing.castShadow = true;
+            bird.add(rightWing);
+
+            bird.position.set(8, 3, 5);
+            bird.userData.angle = 0;
+            bird.userData.bobOffset = 0;
+            bird.userData.moveSpeed = 0.02;
+            bird.userData.radius = 6;
+            bird.userData.centerX = 8;
+            bird.userData.centerZ = 5;
+            scene.add(bird);
+        }
+
+        // 環境の装飾
+        function createEnvironment() {
+            // 雪の結晶（パーティクル風）
+            for (let i = 0; i < 20; i++) {
+                const crystalGeometry = new THREE.OctahedronGeometry(0.2);
+                const crystalMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.6
+                });
+                const crystal = new THREE.Mesh(crystalGeometry, crystalMaterial);
+                crystal.position.set(
+                    Math.random() * 60 - 30,
+                    Math.random() * 2 + 0.2,
+                    Math.random() * 60 - 30
+                );
+                crystal.rotation.set(
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI
+                );
+                crystal.castShadow = true;
+                scene.add(crystal);
+            }
+
+            // 小さな雪の丘
+            for (let i = 0; i < 8; i++) {
+                const hillGeometry = new THREE.SphereGeometry(
+                    Math.random() * 3 + 2,
+                    16,
+                    16,
+                    0,
+                    Math.PI * 2,
+                    0,
+                    Math.PI / 2
+                );
+                const hillMaterial = new THREE.MeshStandardMaterial({ color: 0xfafaff });
+                const hill = new THREE.Mesh(hillGeometry, hillMaterial);
+                hill.position.set(
+                    Math.random() * 80 - 40,
+                    0,
+                    Math.random() * 80 - 40
+                );
+                hill.receiveShadow = true;
+                scene.add(hill);
+            }
+        }
+
+        // キーボード入力
+        function onKeyDown(event) {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = true;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = true;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = true;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = true;
+                    break;
+                case 'Space':
+                    if (!isJumping) {
+                        isJumping = true;
+                        penguinVelocity.y = 0.3;
+                    }
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = false;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = false;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = false;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = false;
+                    break;
+            }
+        }
+
+        // ウィンドウリサイズ
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // アニメーション
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // ペンギンの移動
+            const moveSpeed = 0.15;
+            velocity.set(0, 0, 0);
+
+            if (moveForward) velocity.z -= moveSpeed;
+            if (moveBackward) velocity.z += moveSpeed;
+            if (moveLeft) velocity.x -= moveSpeed;
+            if (moveRight) velocity.x += moveSpeed;
+
+            penguin.position.add(velocity);
+
+            // ジャンプの処理
+            if (isJumping) {
+                penguinVelocity.y -= 0.015; // 重力
+                penguin.position.y += penguinVelocity.y;
+
+                if (penguin.position.y <= 1.2) {
+                    penguin.position.y = 1.2;
+                    isJumping = false;
+                    penguinVelocity.y = 0;
+                }
+            }
+
+            // 移動時にペンギンを向かせる
+            if (velocity.length() > 0) {
+                const angle = Math.atan2(velocity.x, velocity.z);
+                penguin.rotation.y = angle;
+
+                // 歩くアニメーション（体を揺らす）
+                penguin.rotation.z = Math.sin(Date.now() * 0.01) * 0.1;
+            } else {
+                penguin.rotation.z = 0;
+            }
+
+            // シロクマのAI（円を描くように動く）
+            polarBear.userData.angle += 0.005;
+            polarBear.position.x = polarBear.userData.centerX +
+                Math.cos(polarBear.userData.angle) * polarBear.userData.radius;
+            polarBear.position.z = polarBear.userData.centerZ +
+                Math.sin(polarBear.userData.angle) * polarBear.userData.radius;
+            polarBear.rotation.y = polarBear.userData.angle + Math.PI / 2;
+
+            // シマエナガのAI（空中で優雅に動く）
+            bird.userData.angle += bird.userData.moveSpeed;
+            bird.userData.bobOffset += 0.05;
+
+            bird.position.x = bird.userData.centerX +
+                Math.cos(bird.userData.angle) * bird.userData.radius;
+            bird.position.z = bird.userData.centerZ +
+                Math.sin(bird.userData.angle) * bird.userData.radius;
+            bird.position.y = 3 + Math.sin(bird.userData.bobOffset) * 0.5;
+
+            // 鳥は進行方向を向く
+            bird.rotation.y = bird.userData.angle + Math.PI / 2;
+
+            // 翼を羽ばたかせる
+            const wingFlap = Math.sin(Date.now() * 0.01) * 0.3;
+            bird.children.forEach(child => {
+                if (child.position.x < 0 && child.position.y < 0.5) { // 左翼
+                    child.rotation.z = -0.5 + wingFlap;
+                } else if (child.position.x > 0 && child.position.y < 0.5) { // 右翼
+                    child.rotation.z = 0.5 - wingFlap;
+                }
+            });
+
+            // カメラがペンギンを追従
+            camera.position.x = penguin.position.x;
+            camera.position.z = penguin.position.z + 15;
+            camera.lookAt(penguin.position);
+
+            renderer.render(scene, camera);
+        }
+
+        // ゲーム開始
+        init();
+    </script>
+</body>
+</html>
